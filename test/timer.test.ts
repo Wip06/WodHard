@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTDOWN_MS, cuesBetween, elapsedMs, frame, newClock, pause, resume, splitsFromMarks } from '../src/timer';
+import { COUNTDOWN_MS, cuesBetween, elapsedMs, finishedSplits, frame, newClock, pause, resume, splitsFromMarks, stoppedSplits } from '../src/timer';
 import type { AmrapWod, EmomWod, ForTimeWod, HyroxWod } from '../src/types';
 
 const amrap: AmrapWod = {
@@ -100,6 +100,35 @@ describe('Hyrox', () => {
   it('déduit la durée de chaque segment des temps de passage', () => {
     expect(splitsFromMarks([])).toEqual([]);
     expect(splitsFromMarks([300_400, 580_900, 901_200])).toEqual([300, 280, 321]);
+  });
+});
+
+describe('temps par tour gardés à la saisie du score', () => {
+  it('garde les temps d’un WOD fini tels quels quand le temps n’a pas bougé', () => {
+    expect(finishedSplits([60, 50, 40], 3, 150)).toEqual([60, 50, 40]);
+  });
+
+  it('reporte un temps corrigé sur le dernier tour', () => {
+    expect(finishedSplits([60, 50, 40], 3, 155)).toEqual([60, 50, 45]);
+    expect(finishedSplits([60, 50, 40], 3, 112)).toEqual([60, 50, 2]);
+  });
+
+  it('complète le dernier tour d’un WOD arrêté sans le valider', () => {
+    expect(finishedSplits([60, 50], 3, 150)).toEqual([60, 50, 40]);
+  });
+
+  it('ne garde rien quand les temps ne collent plus', () => {
+    // Dernier tour à zéro ou négatif, tour intermédiaire manquant, aucun temps relevé.
+    expect(finishedSplits([60, 50, 40], 3, 110)).toBeUndefined();
+    expect(finishedSplits([60], 3, 150)).toBeUndefined();
+    expect(finishedSplits([], 1, 150)).toBeUndefined();
+  });
+
+  it('garde les tours terminés avant l’arrêt', () => {
+    expect(stoppedSplits([60, 50, 40], 2)).toEqual([60, 50]);
+    expect(stoppedSplits([60, 50], 2)).toEqual([60, 50]);
+    expect(stoppedSplits([60], 2)).toBeUndefined();
+    expect(stoppedSplits([60, 50], 0)).toBeUndefined();
   });
 });
 

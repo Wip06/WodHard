@@ -1,5 +1,5 @@
 import { unlockAudio } from '../audio';
-import { choose, h } from '../dom';
+import { choose, h, updateText } from '../dom';
 import { clock as clockText, plural } from '../format';
 import { navigate, type View } from '../router';
 import { getSession, setSession, type BlocksProgress, type Run } from '../store';
@@ -63,7 +63,7 @@ export function nextBlockView(): View | null {
   const pauseEl = h('strong', { class: 'pause-clock', role: 'timer' });
   const paint = () => {
     const sec = Math.max(0, Math.floor((Date.now() - (blocks.endedAt ?? Date.now())) / 1000));
-    pauseEl.textContent = clockText(sec);
+    updateText(pauseEl, clockText(sec));
   };
 
   const skip = () => advance(wod_id, { ...blocks, runs: [...blocks.runs, null] });

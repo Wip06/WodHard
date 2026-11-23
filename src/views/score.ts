@@ -20,7 +20,7 @@ import {
   sortedResults,
   type Run,
 } from '../store';
-import { splitsFromMarks } from '../timer';
+import { finishedSplits, splitsFromMarks, stoppedSplits } from '../timer';
 import type { Adjustment, Movement, Result, Score, SingleWod, StrengthSet, StrengthWod, Wod } from '../types';
 import { isDate, validateScore } from '../validate';
 import { askAdvice, badges, field, pageHead, splitsList, wodPlan } from './parts';
@@ -442,7 +442,9 @@ function scoreFields(wod: SingleWod, draft: Draft, compare: boolean, rxLabel: st
       const segmentCount = wod.type === 'hyrox' ? wod.segments.length : null;
       /** Nombre de temps attendus quand le WOD est terminé : un par segment ou par tour. */
       const fullCount = wod.type === 'hyrox' ? wod.segments.length : wod.rounds;
-      const splits = draft.splits_sec;
+      const splits = draft.splits_sec ?? [];
+      const unit = segmentCount === null ? 'tour' : 'segment';
+      const previous = compare ? lastSplits(sameWorkout(wod)) : undefined;
       let finished = draft.finished ?? true;
       const minutes = numberInput(draft.time_sec === undefined ? undefined : Math.floor(draft.time_sec / 60), 'Minutes');
       const seconds = numberInput(draft.time_sec === undefined ? undefined : draft.time_sec % 60, 'Secondes', 59);
@@ -464,12 +466,50 @@ function scoreFields(wod: SingleWod, draft: Draft, compare: boolean, rxLabel: st
         const time = readTime();
         capHint.hidden = !(finished && cap !== undefined && time !== undefined && time > cap);
       };
-      minutes.addEventListener('input', refreshCap);
-      seconds.addEventListener('input', refreshCap);
       const partialField =
         segmentCount === null
           ? field('Reps réalisées au time cap', partial)
           : field('Segments terminés', partial, `sur ${segmentCount}`);
+
+      /**
+       * Temps relevés au chrono qui seront enregistrés. Fini : le dernier tour (ou segment) prend
+       * l'écart avec le temps saisi. Arrêté : seuls comptent les tours ou les segments terminés.
+       */
+      const keptSplits = (): number[] | undefined => {
+        if (finished) {
+          const time = readTime();
+          return time === undefined ? undefined : finishedSplits(splits, fullCount, time);
+        }
+        // For Time au time cap : le tour en cours n'est pas fini.
+        const done = segmentCount === null ? Math.min(splits.length, fullCount - 1) : (readNumber(partial) ?? 0);
+        return stoppedSplits(splits, done);
+      };
+      // Les temps affichés sont ceux qui seront enregistrés ; s'ils ne peuvent pas l'être, on le dit.
+      const splitsBox = h('div', { class: 'field', hidden: splits.length === 0 });
+      const refreshSplits = () => {
+        if (splits.length === 0) return;
+        const kept = keptSplits();
+        const pending = finished ? readTime() === undefined : segmentCount !== null && readNumber(partial) === undefined;
+        const parts = [
+          h('span', { class: 'field-label' }, `Temps par ${unit}, relevés au chrono`),
+          splitsList(wod, kept ?? splits, kept ? previous : undefined),
+          !kept &&
+            !pending &&
+            h(
+              'p',
+              { class: 'hint left' },
+              `Ces temps ne collent pas avec ${finished ? 'le temps saisi' : `les ${unit}s terminés`} : ils ne seront pas enregistrés.`,
+            ),
+        ];
+        splitsBox.replaceChildren(...parts.filter((part): part is HTMLElement => part instanceof HTMLElement));
+      };
+      const onTimeInput = () => {
+        refreshCap();
+        refreshSplits();
+      };
+      minutes.addEventListener('input', onTimeInput);
+      seconds.addEventListener('input', onTimeInput);
+      partial.addEventListener('input', refreshSplits);
       const yes = h('button', { type: 'button', class: 'btn grow', onclick: () => setFinished(true) }, 'Terminé');
       const no = h(
         'button',
@@ -483,30 +523,18 @@ function scoreFields(wod: SingleWod, draft: Draft, compare: boolean, rxLabel: st
         timeField.hidden = !value;
         partialField.hidden = value;
         refreshCap();
+        refreshSplits();
       };
       setFinished(finished);
-      typeFields.push(
-        h('div', { class: 'segmented' }, yes, no),
-        timeField,
-        capHint,
-        partialField,
-        splitsRecap(splits, `Temps par ${segmentCount === null ? 'tour' : 'segment'}, relevés au chrono`),
-      );
+      typeFields.push(h('div', { class: 'segmented' }, yes, no), timeField, capHint, partialField, splitsBox);
       read = () => {
-        if (finished) {
-          const time = readTime();
-          // Les temps relevés ne sont gardés que s'ils correspondent encore au temps final.
-          const keep = draft.finished === true && splits?.length === fullCount && time === draft.time_sec;
-          return { finished, time_sec: time, ...(keep && { splits_sec: splits }) };
-        }
+        const kept = keptSplits();
+        const withSplits = kept ? { splits_sec: kept } : {};
+        if (finished) return { finished, time_sec: readTime(), ...withSplits };
         const done = readNumber(partial);
-        if (segmentCount === null) {
-          // For Time au time cap : les tours terminés avant l'arrêt gardent leur temps.
-          const keep = draft.finished === false && splits !== undefined && splits.length > 0;
-          return { finished, reps_completed: done, ...(keep && { splits_sec: splits }) };
-        }
-        const keep = splits !== undefined && splits.length === done;
-        return { finished, segments_completed: done, ...(keep && { splits_sec: splits }) };
+        return segmentCount === null
+          ? { finished, reps_completed: done, ...withSplits }
+          : { finished, segments_completed: done, ...withSplits };
       };
       break;
     }

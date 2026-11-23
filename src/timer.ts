@@ -83,6 +83,23 @@ export function splitsFromMarks(marksMs: number[]): number[] {
 }
 
 /**
+ * Temps par tour (ou par segment) d'un WOD fini en `timeSec`, sur `count` tours. Le dernier tour
+ * prend l'écart avec le temps final : un temps corrigé à la saisie, ou un WOD arrêté sans valider
+ * le dernier tour. Rien s'il manque un temps intermédiaire ou si le dernier tour tomberait sous 1 s.
+ */
+export function finishedSplits(splits: readonly number[], count: number, timeSec: number): number[] | undefined {
+  if (splits.length === 0 || splits.length < count - 1 || splits.length > count) return undefined;
+  const before = splits.slice(0, count - 1);
+  const last = timeSec - before.reduce((sum, sec) => sum + sec, 0);
+  return last >= 1 ? [...before, last] : undefined;
+}
+
+/** Temps des `done` premiers tours (ou segments), terminés avant l'arrêt, s'ils ont tous été relevés. */
+export function stoppedSplits(splits: readonly number[], done: number): number[] | undefined {
+  return done > 0 && splits.length >= done ? splits.slice(0, done) : undefined;
+}
+
+/**
  * Signaux sonores dus dans la fenêtre ]fromMs, toMs]. `boundaryAt` donne le signal d'une borne
  * (départ, changement d'intervalle, fin) ; un 3-2-1 est ajouté dans les trois secondes qui la précèdent.
  */

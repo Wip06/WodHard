@@ -1,5 +1,5 @@
 import { playCue, unlockAudio } from '../audio';
-import { choose, h } from '../dom';
+import { choose, h, updateData, updateDisabled, updateHidden, updateText } from '../dom';
 import { celebrate } from '../fireworks';
 import { clock as clockText, duration, movementText, plural, today, wodHeadline } from '../format';
 import { navigate, type View } from '../router';
@@ -221,13 +221,13 @@ export function timerView(): View | null {
     const countsDown = wod.type === 'amrap' || wod.type === 'emom';
     const left = countsDown ? f.seconds : Math.ceil((total - ms) / 1000);
 
-    el.dataset.phase = paused ? 'paused' : f.overtime ? 'overtime' : f.phase;
+    // Appelé toutes les 100 ms : chaque élément n'est modifié que si sa valeur change.
+    updateData(el, 'phase', paused ? 'paused' : f.overtime ? 'overtime' : f.phase);
     el.toggleAttribute('data-urgent', running && !f.overtime && left <= URGENT_SEC);
 
-    const text = f.phase === 'countdown' ? String(f.seconds) : clockText(f.seconds);
-    if (clockEl.textContent !== text) clockEl.textContent = text;
-    phaseEl.textContent = phaseText(f, paused);
-    subEl.textContent = subText(f, ms);
+    updateText(clockEl, f.phase === 'countdown' ? String(f.seconds) : clockText(f.seconds));
+    updateText(phaseEl, phaseText(f, paused));
+    updateText(subEl, subText(f, ms));
 
     const key = `${f.interval}:${rounds}:${marks.length}:${f.phase}:${rest ? 'rest' : ''}`;
     if (key !== planKey) {
@@ -236,24 +236,23 @@ export function timerView(): View | null {
     }
 
     if (stepped) {
-      roundLabel.textContent = `Segment ${segmentIndex() + 1} / ${segments.length}`;
-      minusBtn.disabled = marks.length === 0;
-      finishBtn.textContent = marks.length < segments.length - 1 ? 'Segment suivant' : 'Finish';
+      updateText(roundLabel, `Segment ${segmentIndex() + 1} / ${segments.length}`);
+      updateDisabled(minusBtn, marks.length === 0);
+      updateText(finishBtn, marks.length < segments.length - 1 ? 'Segment suivant' : 'Finish');
     } else {
-      roundLabel.textContent =
-        wod.type === 'for_time' ? `Tour ${Math.min(rounds + 1, wod.rounds)} / ${wod.rounds}` : plural(rounds, 'tour');
-      minusBtn.disabled = rounds === 0;
-      finishBtn.textContent = 'Finish';
+      updateText(roundLabel, wod.type === 'for_time' ? `Tour ${Math.min(rounds + 1, wod.rounds)} / ${wod.rounds}` : plural(rounds, 'tour'));
+      updateDisabled(minusBtn, rounds === 0);
+      updateText(finishBtn, 'Finish');
     }
     paintPace();
-    restBox.hidden = rest === null;
+    updateHidden(restBox, rest === null);
     el.toggleAttribute('data-resting', rest !== null);
-    if (rest) restClock.textContent = clockText(Math.max(0, Math.ceil((rest.endMs - ms) / 1000)));
-    plusBtn.disabled = !running || rounds >= maxRounds;
-    finishBtn.disabled = !running || paused;
-    pauseBtn.textContent = paused ? 'Reprendre' : 'Pause';
-    roundBar.hidden = finishBtn.hidden = runBar.hidden = done;
-    scoreBtn.hidden = discardBtn.hidden = !done;
+    if (rest) updateText(restClock, clockText(Math.max(0, Math.ceil((rest.endMs - ms) / 1000))));
+    updateDisabled(plusBtn, !running || rounds >= maxRounds);
+    updateDisabled(finishBtn, !running || paused);
+    updateText(pauseBtn, paused ? 'Reprendre' : 'Pause');
+    for (const part of [roundBar, finishBtn, runBar]) updateHidden(part, done);
+    for (const part of [scoreBtn, discardBtn]) updateHidden(part, !done);
   }
 
   /** Avance ou retard sur le plan de course, au dernier segment validé. */
@@ -261,13 +260,14 @@ export function timerView(): View | null {
     const reached = targets.slice(0, marks.length);
     const last = marks.at(-1);
     if (!planned || last === undefined || reached.some((target) => target === null)) {
-      paceEl.hidden = true;
+      updateHidden(paceEl, true);
       return;
     }
     const diff = Math.floor(last / 1000) - reached.reduce<number>((sum, target) => sum + (target ?? 0), 0);
-    paceEl.hidden = false;
-    paceEl.className = `timer-pace ${diff <= 0 ? 'ahead' : 'behind'}`;
-    paceEl.textContent = diff === 0 ? 'Pile dans ton plan' : diff < 0 ? `En avance de ${clockText(-diff)} sur ton plan` : `En retard de ${clockText(diff)} sur ton plan`;
+    updateHidden(paceEl, false);
+    const tone = `timer-pace ${diff <= 0 ? 'ahead' : 'behind'}`;
+    if (paceEl.className !== tone) paceEl.className = tone;
+    updateText(paceEl, diff === 0 ? 'Pile dans ton plan' : diff < 0 ? `En avance de ${clockText(-diff)} sur ton plan` : `En retard de ${clockText(diff)} sur ton plan`);
   }
 
   const wake = screenWake();

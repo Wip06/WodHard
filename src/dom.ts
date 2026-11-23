@@ -24,6 +24,26 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
+/*
+ * Écrans rafraîchis en continu (chronos) : on ne touche à un élément que si sa valeur change.
+ * Sur iPhone, un bouton dont le texte est réécrit pendant l'appui peut ne pas recevoir le clic.
+ */
+export function updateText(el: HTMLElement, text: string): void {
+  if (el.textContent !== text) el.textContent = text;
+}
+
+export function updateHidden(el: HTMLElement, hidden: boolean): void {
+  if (el.hidden !== hidden) el.hidden = hidden;
+}
+
+export function updateDisabled(el: HTMLButtonElement, disabled: boolean): void {
+  if (el.disabled !== disabled) el.disabled = disabled;
+}
+
+export function updateData(el: HTMLElement, key: string, value: string): void {
+  if (el.dataset[key] !== value) el.dataset[key] = value;
+}
+
 let toastTimer = 0;
 
 /** Notification brève. Avec `action` (« Annuler »), elle reste plus longtemps et propose un bouton. */

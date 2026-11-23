@@ -1,5 +1,5 @@
 import { playCue, unlockAudio } from '../audio';
-import { choose, h } from '../dom';
+import { choose, h, updateText } from '../dom';
 import { celebrate } from '../fireworks';
 import { clock as clockText, decimal, duration, kg, setsLine, setText, wodHeadline } from '../format';
 import { liftFor } from '../lifts';
@@ -339,8 +339,8 @@ export function strengthTimerView(initial: TimerSession, wod: StrengthWod): View
       paint();
     }
     lastTick = now;
-    elapsedEl.textContent = clockText(Math.max(0, Math.floor(elapsedMs(clock, now) / 1000)));
-    if (resting() || working()) bigEl.textContent = clockText(left((working() ? workUntil : progress.restUntil) ?? 0));
+    updateText(elapsedEl, clockText(Math.max(0, Math.floor(elapsedMs(clock, now) / 1000))));
+    if (resting() || working()) updateText(bigEl, clockText(left((working() ? workUntil : progress.restUntil) ?? 0)));
   }
 
   const wake = screenWake();

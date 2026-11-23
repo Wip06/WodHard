@@ -1,5 +1,5 @@
 import { playCue, unlockAudio } from '../audio';
-import { h, toast } from '../dom';
+import { h, toast, updateData, updateHidden, updateText } from '../dom';
 import { clock as clockText, duration } from '../format';
 import {
   DEFAULT_CONFIG,
@@ -250,17 +250,17 @@ export function chronoRunView(): View {
     const paused = state.clock.resumedAt === null && !done;
     const active = f.phase === 'running';
 
-    el.dataset.phase = paused ? 'paused' : f.phase;
-    el.dataset.kind = active && f.resting ? 'rest' : 'work';
+    // Appelé à chaque tic du chrono : chaque élément n'est modifié que si sa valeur change.
+    updateData(el, 'phase', paused ? 'paused' : f.phase);
+    updateData(el, 'kind', active && f.resting ? 'rest' : 'work');
     el.toggleAttribute('data-urgent', active && config.mode !== 'stopwatch' && f.seconds <= URGENT_SEC);
 
-    const text = f.phase === 'countdown' ? String(f.seconds) : clockText(f.seconds);
-    if (clockEl.textContent !== text) clockEl.textContent = text;
-    phaseEl.textContent = phaseText(f, paused);
-    subEl.textContent = config.mode === 'intervals' ? `Tour ${f.round + 1} / ${config.rounds}` : '';
-    pauseBtn.textContent = paused ? 'Reprendre' : 'Pause';
-    runBar.hidden = done;
-    restartBtn.hidden = closeBtn.hidden = !done;
+    updateText(clockEl, f.phase === 'countdown' ? String(f.seconds) : clockText(f.seconds));
+    updateText(phaseEl, phaseText(f, paused));
+    updateText(subEl, config.mode === 'intervals' ? `Tour ${f.round + 1} / ${config.rounds}` : '');
+    updateText(pauseBtn, paused ? 'Reprendre' : 'Pause');
+    updateHidden(runBar, done);
+    for (const part of [restartBtn, closeBtn]) updateHidden(part, !done);
   }
 
   const wake = screenWake();
